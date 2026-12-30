@@ -280,6 +280,13 @@ body:not(.gamePaused) .sceneTrim{display:block}
 </style>
 
 <style>.propToggle{display:block;margin:10px auto 2px;padding:8px 12px;border-radius:9px;background:#dfab83;color:#291e29;font-weight:750;cursor:pointer}.propSelected{position:relative}</style>
+<style>
+.heroChoices{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.heroChoices button{min-width:0;padding:6px;background:#3c303a;border:1px solid #9b6d60;border-radius:13px;color:#fff0df;cursor:pointer}
+.heroChoices button[aria-pressed="true"]{border-color:#f0bc85;box-shadow:inset 0 0 0 1px #f0bc85}
+.heroChoices svg{width:100%;display:block;border-radius:10px}
+.heroChoices strong,.heroChoices small{display:block;margin:5px 0}
+</style>
 </head><body class="gamePaused">
 <canvas id="game"></canvas>
 <div class="sceneTrim" aria-hidden="true"><div class="sceneTop"><span id="sceneDistrict">Metro City</span><i></i><span id="sceneClock">12:00</span></div><div class="sceneBottom"><i></i><span id="sceneMode">On foot</span><i></i><span>Free roam</span></div></div>
@@ -1504,6 +1511,36 @@ for(let k=0;k<110;k++){
  parkCar(vert?q:p,vert?p:q,vert?(side>0?0:Math.PI):(side>0?Math.PI/2:-Math.PI/2));
 }
 
+let heroStyle=0;
+try{let saved=Number(localStorage.getItem('metroDriftHero'));if(saved===1)heroStyle=1}catch(e){}
+const heroLooks=[
+ {name:'Casual',skin:'#a76b4c',hair:'#28221f',pants:'#414436',cloth:'#e2d49b'},
+ {name:'Formal',skin:'#c28a6b',hair:'#35251f',pants:'#303038',cloth:'#34343d'}
+];
+function characterPortrait(i){
+ let l=heroLooks[i],shirt=i?'#34343d':'#e2d49b';
+ return '<svg viewBox="0 0 180 170" role="img" aria-label="'+l.name+' character illustration">'+
+ '<rect width="180" height="170" rx="14" fill="'+(i?'#795266':'#527c7c')+'"/>'+
+ '<path d="M12 170 Q19 116 64 108 L116 108 Q162 116 168 170Z" fill="'+shirt+'"/>'+
+ '<path d="M73 95 L72 117 90 136 108 117 106 95Z" fill="'+l.skin+'"/>'+
+ '<path d="M57 45 Q57 17 90 16 Q123 17 123 48 L117 85 Q110 103 90 108 Q69 102 63 82Z" fill="'+l.skin+'"/>'+
+ '<path d="M57 51 Q49 18 77 12 Q112 4 125 35 L121 53 114 37 Q93 30 66 40 L63 54Z" fill="'+l.hair+'"/>'+
+ '<path d="M68 55 L81 52 M99 52 L112 55" stroke="'+l.hair+'" stroke-width="4" stroke-linecap="round"/>'+
+ '<path d="M70 61 L80 61 M100 61 L110 61" stroke="#302727" stroke-width="2.5"/>'+
+ '<path d="M90 61 L85 78 94 79 M79 89 Q90 94 101 89" fill="none" stroke="#704633" stroke-width="2"/>'+
+ (i?'<path d="M67 109 L89 133 113 109 122 170 57 170Z" fill="#d5ece2"/><path d="M61 110 L78 122 89 153 57 133Z M119 110 L102 122 91 153 123 133Z" fill="#494952"/>':
+ '<path d="M67 109 L90 128 113 109 107 131 90 139 72 131Z" fill="#f2e3ae"/><path d="M90 133 V170" stroke="#9c8656" stroke-width="2"/><path d="M40 116 L133 170" stroke="#4c4436" stroke-width="7"/>')+
+ '</svg>';
+}
+function renderCharacterApp(body){
+ body.innerHTML='<p>Choose your character appearance.</p><div class="heroChoices">'+heroLooks.map((l,i)=>
+  '<button data-hero="'+i+'" aria-pressed="'+(heroStyle===i)+'">'+characterPortrait(i)+'<strong>'+l.name+'</strong><small>'+(heroStyle===i?'Selected':'Select')+'</small></button>').join('')+'</div>';
+ for(let b of body.querySelectorAll('[data-hero]'))b.onclick=()=>{
+  heroStyle=Number(b.dataset.hero);try{localStorage.setItem('metroDriftHero',String(heroStyle))}catch(e){}
+  renderCharacterApp(body);
+ };
+}
+
 const skins=['#e3b493','#c99372','#aa7456','#86573f','#f0c6a8','#704a36'];
 const hairs=['#302923','#50382b','#241f20','#826345','#5b4940','#aaa098'];
 const shirts=['#526e86','#a7614e','#697d57','#a29074','#536478','#976c78','#c2b9a2','#4d7774'];
@@ -2044,7 +2081,7 @@ function bobForPack(g){return -.012*g}
 function human(x,z,a,col,phase=0,hero=false,profile=null,detail=2,gait=1){
  let start=mesh.length;
  let co=Math.cos(a),si=Math.sin(a),scale=profile?profile.height:1;
- let skin=profile?profile.skin:skins[1],hair=profile?profile.hair:hairs[1],pants=profile?profile.pants:trousers[0];
+ let look=heroLooks[heroStyle],skin=hero?look.skin:profile?profile.skin:skins[1],hair=hero?look.hair:profile?profile.hair:hairs[1],pants=hero?look.pants:profile?profile.pants:trousers[0];
  let right=[co,0,-si],up=[0,1,0],front=[si,0,co],basis=[right,up,front],seg=detail===2?10:detail===1?7:5,rings=detail===2?6:4;
  function world(lx,y,lz){return [x+scale*(lx*co+lz*si),scale*y,z+scale*(-lx*si+lz*co)]}
  function oval(lx,y,lz,rx,ry,rz,c,detailSeg=seg){ellipsoid(world(lx,y,lz),[rx*scale,ry*scale,rz*scale],basis,c,detailSeg,rings)}
@@ -2057,6 +2094,57 @@ function human(x,z,a,col,phase=0,hero=false,profile=null,detail=2,gait=1){
  let g=clamp(gait,0,1),step=Math.sin(phase)*.29*g;
  let bob=-.012*g*Math.cos(phase*2),sway=.022*g*Math.sin(phase);
  let glance=profile?Math.sin(elapsed*.8+profile.variant*1.7)*.028:0;
+ // Layered clothing follows the same local coordinates as the walking joints.
+ function heroTorso(){
+  let look=heroLooks[heroStyle],suit=heroStyle===1,levels=[
+   [.96,.225,.145],[1.15,.245,.16],[1.36,.275,.155],[1.46,.17,.12]
+  ];
+  function bodyPoint(t,y,extra=0){
+   let j=0;while(j<levels.length-2&&y>levels[j+1][0])j++;
+   let A=levels[j],B=levels[j+1],f=clamp((y-A[0])/(B[0]-A[0]),0,1);
+   let rx=A[1]+(B[1]-A[1])*f+extra,rz=A[2]+(B[2]-A[2])*f+extra;
+   return world(sway+Math.cos(t)*rx,y+bob,.025*g+Math.sin(t)*rz);
+  }
+  for(let j=0;j<levels.length-1;j++)for(let k=0;k<16;k++){
+   let a=k*Math.PI/8,b=(k+1)*Math.PI/8,m=(a+b)/2;
+   let n=[right[0]*Math.cos(m)+front[0]*Math.sin(m),.04,right[2]*Math.cos(m)+front[2]*Math.sin(m)];
+   quad(bodyPoint(a,levels[j][0]),bodyPoint(b,levels[j][0]),
+    bodyPoint(b,levels[j+1][0]),bodyPoint(a,levels[j+1][0]),n,look.cloth);
+  }
+  if(!suit){
+   let check='#bba974';
+   for(let k=0;k<32;k++){
+    let a=k*Math.PI/16,b=a+.017,m=(a+b)/2;
+    let n=[right[0]*Math.cos(m)+front[0]*Math.sin(m),0,right[2]*Math.cos(m)+front[2]*Math.sin(m)];
+    for(let j=0;j<levels.length-1;j++)quad(bodyPoint(a,levels[j][0],.0015),bodyPoint(b,levels[j][0],.0015),
+     bodyPoint(b,levels[j+1][0],.0015),bodyPoint(a,levels[j+1][0],.0015),n,check);
+   }
+   for(let y=1.01;y<1.43;y+=.075)for(let k=0;k<16;k++){
+    let a=k*Math.PI/8,b=(k+1)*Math.PI/8,m=(a+b)/2;
+    let n=[right[0]*Math.cos(m)+front[0]*Math.sin(m),0,right[2]*Math.cos(m)+front[2]*Math.sin(m)];
+    quad(bodyPoint(a,y,.002),bodyPoint(b,y,.002),bodyPoint(b,y+.003,.002),bodyPoint(a,y+.003,.002),n,check);
+   }
+  }
+  let z=.025*g+.163,normal=front;
+  function V(x,y,Z=z){return world(sway+x,y+bob,Z)}
+  if(suit){
+   tri(V(-.13,1.44,.15),V(.13,1.44,.15),V(0,1.12,z+.005),normal,'#d5e9dc');
+   for(let s of [-1,1]){
+    quad(V(s*.13,1.44,.155),V(s*.22,1.35,.15),V(s*.075,1.18,z+.01),V(s*.018,1.31,z+.016),normal,'#494950');
+    tri(V(s*.025,1.47,.12),V(s*.12,1.44,.15),V(s*.06,1.36,z+.012),normal,'#e6f1e4');
+   }
+  }else{
+   quad(V(-.018,.99,z-.015),V(.018,.99,z-.015),V(.018,1.42,.15),V(-.018,1.42,.15),normal,'#d2c28a');
+   for(let y=1.04;y<1.41;y+=.075)oval(sway,y+bob,z+.004,.012,.012,.008,'#b69b60',6);
+   for(let s of [-1,1])tri(V(s*.025,1.47,.12),V(s*.16,1.42,.145),V(s*.065,1.35,z+.009),normal,'#f0df9d');
+   // Cross-body strap on the back and chest.
+   for(let side of [-1,1]){
+    let zz=side*(.169)+.025*g,n=front.map(v=>v*side);
+    quad(V(-.21,1.39,zz*.82),V(-.17,1.42,zz*.82),V(.21,1.04,zz*.83),V(.17,1.01,zz*.83),n,'#514535');
+   }
+  }
+ }
+
  // Feet rise during the forward swing and settle during the stance.
  for(let side of [-1,1]){
   let ph=phase+(side<0?Math.PI:0),s=Math.sin(ph)*.29*g;
@@ -2067,19 +2155,28 @@ function human(x,z,a,col,phase=0,hero=false,profile=null,detail=2,gait=1){
   oval(xx,.09+lift,s+.055,.083,.075,.16,'#33363a');
  }
  oval(sway,.92+bob,0,.235,.17,.15,pants);
- oval(sway,1.19+bob,.025*g,.245,.32,.155,col);
- oval(sway,1.38+bob,.045*g,.27,.14,.15,col);
+ if(hero)heroTorso();
+ else{
+  oval(sway,1.19+bob,.025*g,.245,.32,.155,col);
+  oval(sway,1.38+bob,.045*g,.27,.14,.15,col);
+ }
  oval(sway,1.50+bob,.04*g,.086,.12,.085,skin);
  for(let side of [-1,1]){
   let swing=-side*step,shoulder=[side*.24+sway,1.37+bob,.045*g+side*step*.12];
   let elbow=[side*.30+sway,1.12+bob,swing*.55],hand=[side*.31+sway,.88+bob,swing];
-  limb(shoulder,elbow,.087,.09,col);limb(elbow,hand,.06,.065,skin);
+  if(hero){
+   let sleeve=heroStyle===0?'#d6cbd1':'#34343d';
+   limb(shoulder,elbow,.087,.09,heroStyle===0?look.cloth:sleeve);
+   limb(elbow,hand,.067,.07,sleeve);
+   let cuff=hand.map((v,i)=>v*.88+elbow[i]*.12);
+   limb(cuff,hand,.066,.07,heroStyle===0?'#eee1df':'#d5e9dc');
+  }else{limb(shoulder,elbow,.087,.09,col);limb(elbow,hand,.06,.065,skin)}
   oval(hand[0],hand[1]-.025,hand[2],.055,.085,.055,skin);
  }
  oval(glance+sway,1.66+bob,.015+.04*g,.133,.185,.14,skin);
  oval(glance+sway,1.76+bob,-.018+.04*g,.142,.115,.15,hair);
  oval(sway,1.67+bob,-.093+.04*g,.122,.13,.071,hair);
- if(detail===2){
+ if(detail===2||hero){
   for(let side of [-1,1]){oval(side*.133,1.65+bob,.04*g,.031,.054,.035,skin,7);
    oval(side*.049,1.69+bob,.139+.04*g,.026,.013,.012,'#d6c4ad',6);
    oval(side*.049,1.69+bob,.15+.04*g,.011,.012,.007,'#353334',6);
@@ -2089,8 +2186,20 @@ function human(x,z,a,col,phase=0,hero=false,profile=null,detail=2,gait=1){
   if(profile&&profile.variant%3===0){oval(0,1.59,-.11,.14,.20,.09,hair);oval(0,1.43,-.15,.09,.15,.08,hair)}
  }
  if(hero){
-  oval(0,1.20+bob,-.16,.18,.23,.095,'#425e65');
-  drawPackCollectible(oval,world,right,front,g);
+  oval(glance+sway,1.585+bob,.07+.04*g,.102,.10,.095,skin);
+  for(let side of [-1,1]){
+   oval(side*.081+sway,1.64+bob,.125+.04*g,.049,.044,.027,skin,7);
+   oval(side*.081+sway,1.71+bob,.142+.04*g,.048,.012,.016,hair,7);
+  }
+  if(heroStyle===1){
+   oval(sway-.045,1.78+bob,-.035+.04*g,.11,.09,.145,hair);
+  }
+  if(propEquipped){
+   if(heroStyle===0)oval(0,1.20+bob,-.16,.18,.23,.095,'#514535');
+   let shift=heroStyle===1?.10:0;
+   drawPackCollectible((lx,y,lz,...args)=>oval(lx,y,lz+shift,...args),
+    (lx,y,lz)=>world(lx,y,lz+shift),right,front,g);
+  }
  }
  liftMesh(start,walkSurfaceY(x,z));
 
@@ -2926,6 +3035,7 @@ function showVitals(){
  $('healthFill').style.width=health+'%';$('staminaFill').style.width=stamina+'%';
 }
 const phoneIcons={
+ character:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-5 3-8 8-8s8 3 8 8"/>',
  guns:'<path d="M4 8l5-4 10 2 2 5-3 3-7 1-3 6-4-2 2-6-3-2z"/><circle cx="13" cy="10" r="2"/>',
  bank:'<path d="M3 9l9-6 9 6H3Zm2 3v6m5-6v6m4-6v6m5-6v6M3 21h18"/>',
  missions:'<path d="M7 4h10v17H5V6h2m2-3h6v4H9zM8 11h6m-6 4h8"/>',
@@ -2935,7 +3045,7 @@ const phoneIcons={
  world:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c5 5 5 13 0 18-5-5-5-13 0-18z"/>'
 };
 const appInfo=[['bank','Bank','#36845c'],['missions','Missions','#92672f'],['call','Call','#258c77'],
- ['guns','Guns','#7556a4'],['controls','Controls','#426caa'],['garage','Garage','#9b5747'],['world','World','#5c659d']];
+ ['character','Character','#9b735a'],['guns','Guns','#7556a4'],['controls','Controls','#426caa'],['garage','Garage','#9b5747'],['world','World','#5c659d']];
 function icon(name){return '<svg viewBox="0 0 24 24" aria-hidden="true">'+phoneIcons[name]+'</svg>'}
 function phoneClock(){
  let now=new Date(),h=now.getHours(),m=now.getMinutes();
@@ -3045,6 +3155,8 @@ function renderPhone(){
   $('eraseDial').onclick=()=>{dial=dial.slice(0,-1);$('dialNumber').textContent=dial||'—';queueCall()};
   $('clearDial').onclick=()=>{clearTimeout(dialTimer);dial='';$('dialNumber').textContent='—'};
   $('startCall').onclick=startPhoneCall;
+ }else if(phonePage==='character'){
+  renderCharacterApp(body);
  }else if(phonePage==='guns'){
   renderPropCollection(body);
  }else if(phonePage==='missions'){
